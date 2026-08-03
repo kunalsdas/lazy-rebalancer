@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{width:1200px;height:630px;background:#F3F0EE;font-family:Arial,Helvetica,sans-serif;
+       color:#141413;overflow:hidden;display:flex;align-items:center;padding:0 70px;gap:50px}
+  .left{flex:1.15}
+  .eyebrow{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;
+           letter-spacing:2.5px;text-transform:uppercase;color:#696969;margin-bottom:26px}
+  .eyebrow::before{content:"";width:10px;height:10px;border-radius:50%;background:#CF4500}
+  h1{font-size:74px;letter-spacing:-2px;line-height:1.02;margin-bottom:24px}
+  h1 span{color:#CF4500}
+  .tag{font-size:23px;line-height:1.45;color:#696969;max-width:520px;margin-bottom:34px}
+  .tag b{color:#141413}
+  .pills{display:flex;gap:10px;flex-wrap:wrap}
+  .pill{border-radius:999px;padding:10px 20px;font-size:15px;font-weight:700}
+  .pill.dark{background:#141413;color:#F3F0EE}
+  .pill.lite{background:#FFFFFF;color:#141413;border:1.5px solid #141413}
+  .right{flex:1;background:#FCFBFA;border-radius:36px;box-shadow:0 10px 40px rgba(0,0,0,.07);
+         padding:38px 40px 30px}
+  .chart-title{font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+               color:#696969;margin-bottom:18px}
+  svg{width:100%;display:block}
+  .axis{font-size:15px;fill:#696969;font-family:Arial}
+  .best{font-size:19px;font-weight:bold;fill:#CF4500;font-family:Arial}
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="eyebrow">Weekend Annoying Task Challenge</div>
+    <h1>The Lazy<br>Rebalancer</h1>
+    <div class="tag">Stop checking your portfolio every week. The math finds the <b>cheapest speed</b> back to your targets — and it's almost never "all at once."</div>
+    <div class="pills">
+      <span class="pill dark">Amazon S3</span>
+      <span class="pill dark">API Gateway</span>
+      <span class="pill dark">AWS Lambda</span>
+      <span class="pill dark">Amazon Bedrock</span>
+      <span class="pill lite">Live prices</span>
+    </div>
+  </div>
+  <div class="right">
+    <div class="chart-title">Cost of every speed</div>
+    <svg viewBox="0 0 460 300">
+      <line x1="30" y1="30" x2="440" y2="30" stroke="rgba(20,20,19,.1)"/>
+      <line x1="30" y1="140" x2="440" y2="140" stroke="rgba(20,20,19,.1)"/>
+      <line x1="30" y1="250" x2="440" y2="250" stroke="rgba(20,20,19,.1)"/>
+      <path d="M 40 40 C 110 220, 180 252, 300 246 C 360 244, 410 250, 435 262"
+            fill="none" stroke="#141413" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="300" cy="246" r="12" fill="#CF4500"/>
+      <circle cx="300" cy="246" r="20" fill="none" stroke="#CF4500" stroke-width="2" opacity=".45"/>
+      <text x="255" y="212" class="best">the sweet spot</text>
+      <text x="30" y="290" class="axis">rebalance slowly</text>
+      <text x="310" y="290" class="axis">all at once today</text>
+    </svg>
+  </div>
+</body>
+</html>
