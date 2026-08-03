@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lazy Rebalancer</title>
+<style>
+  :root{--ink:#141413;--mut:#696969;--line:rgba(20,20,19,.12);--bg:#F3F0EE;--card:#FCFBFA;--acc:#CF4500;--arc:#F37338;--up:#2E7D46;--shadow:rgba(0,0,0,0.05) 0 6px 26px 0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif;height:100%}
+  body{display:flex;flex-direction:column;overflow:hidden}
+
+  .top{display:flex;align-items:center;gap:16px;padding:14px 20px;flex-wrap:wrap}
+  .brand{font-size:16px;font-weight:700;background:#FFFFFF;border-radius:999px;padding:9px 20px;box-shadow:var(--shadow)}
+  .top label{font-size:12px;color:var(--mut)}
+  select,input[type=number],input[type=text]{background:#FFFFFF;color:var(--ink);
+    border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;font-family:Arial}
+  input:focus,select:focus{outline:1.5px solid var(--ink);outline-offset:-1px}
+  input[type=range]{accent-color:var(--ink)}
+  .top input[type=range]{width:90px}
+  .top b{font-size:12.5px}
+  .btn{cursor:pointer;border-radius:999px;font-size:12.5px;font-weight:600;padding:8px 16px;
+    font-family:Arial;background:var(--ink);color:var(--bg);border:1.5px solid var(--ink)}
+  .btn.lite{background:#FFFFFF;color:var(--ink);border:1.5px solid var(--ink)}
+  .btn.x{background:none;border:none;color:var(--mut);font-size:14px;padding:2px 6px}
+  .note{font-size:11px;color:var(--mut);margin-left:auto}
+
+  .split{flex:1;display:grid;grid-template-columns:580px 1fr;gap:12px;padding:0 16px 14px;min-height:0}
+  .card{background:var(--card);border-radius:26px;box-shadow:var(--shadow);
+    padding:16px 18px;overflow-y:auto;min-height:0}
+  .card::-webkit-scrollbar{width:8px}
+  .card::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  h4{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+
+  .rowhead,.row{display:grid;grid-template-columns:1.35fr .68fr .5fr .8fr .5fr 24px 22px;
+    gap:6px;align-items:center;margin-bottom:6px}
+  .rowhead{color:var(--mut);font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+  .row>*, .rowhead>*{min-width:0}
+  .row input{padding:7px 9px;font-size:12.5px;border-radius:8px;width:100%;min-width:0}
+  input.auto{border-color:var(--ink)}
+  .tickwrap{position:relative}
+  .sug{position:absolute;top:100%;left:0;z-index:40;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);margin-top:4px;min-width:290px;overflow:hidden}
+  .sug div{padding:8px 12px;font-size:12.5px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+  .sug div:hover{background:var(--bg)}
+  .sug .sym{font-weight:700;min-width:64px}
+  .sug .nm{color:var(--mut);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lk{accent-color:var(--ink);width:14px;height:14px;cursor:pointer}
+
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .controls label{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:4px}
+  .controls label b{color:var(--ink)}
+  .controls input[type=range]{width:100%}
+  details{margin-top:12px}
+  summary{font-size:12px;color:var(--mut);cursor:pointer}
+  details .controls{margin-top:10px}
+  .pstatus{font-size:11px;color:var(--mut);margin-top:12px;line-height:1.6}
+  .fine{font-size:10px;color:var(--mut);margin-top:10px}
+
+  .status{font-size:14px;line-height:1.55;padding:12px 16px;border-radius:16px;margin-bottom:12px}
+  .status.good{background:#EAF3EC;border:1.5px solid var(--up)}
+  .status.warn{background:#FBEDE4;border:1.5px solid var(--acc)}
+  .status b{font-weight:700}
+  .status .act{color:var(--acc)}
+  .upC{color:var(--up);font-weight:700}
+  .dnC{color:var(--acc);font-weight:700}
+  .stats{display:flex;gap:28px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+  .stats>div{min-width:90px}
+  .stats .k{font-size:20px;font-weight:700;letter-spacing:-0.3px;display:block}
+  .stats .l{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}
+  .section{padding:14px 0;border-bottom:1px solid var(--line)}
+  .section:last-child{border-bottom:none}
+  .section svg{width:100%;max-width:620px;height:auto;display:block}
+  .whatif label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin:6px 0 2px}
+  .whatif label b{color:var(--ink)}
+  .whatif input[type=range]{width:100%}
+  .whatif .delta{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .trades{width:100%;border-collapse:collapse;font-size:12.5px}
+  .trades th{font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;
+    color:var(--mut);text-align:left;padding:4px 4px}
+  .trades td{border-top:1px solid var(--line);padding:7px 4px}
+  .buy,.sell{display:inline-block;border-radius:999px;padding:2px 12px;font-size:11px;font-weight:700}
+  .buy{background:var(--ink);color:var(--bg)}
+  .sell{background:#FFFFFF;color:var(--ink);border:1.5px solid var(--ink)}
+  .schedline{font-size:12px;color:var(--mut);margin:8px 0 2px}
+  .schedline b{color:var(--ink)}
+  .hidden{display:none}
+
+  @media(max-width:1000px){
+    body{overflow:auto}
+    .split{grid-template-columns:1fr}
+    .card{overflow:visible}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <span class="brand">The Lazy Rebalancer</span>
+  <label>Currency</label>
+  <select id="cur" onchange="saveState();scheduleRun()">
+    <option value="$">$</option><option value="€">€</option><option value="£">£</option>
+    <option value="₹">₹</option><option value="¥">¥</option>
+  </select>
+  <label>Plan</label>
+  <input type="range" id="hor" min="3" max="36" value="12"
+    oninput="horV.textContent=this.value;saveState();scheduleRun()"><b><span id="horV">12</span> mo</b>
+  <button class="btn" onclick="refreshPrices()">Refresh prices</button>
+  <span class="note">updates live · saved on your device · not advice</span>
+</div>
+
+<div class="split">
+
+  <div class="card">
+    <h4>Portfolio</h4>
+    <div class="rowhead"><span>Holding</span><span>Ticker</span><span>Shares</span><span>Value</span><span>Target %</span><span>Lock</span><span></span></div>
+    <div id="rows"></div>
+    <button class="btn lite" onclick="addRow();scheduleRun()">Add</button>
+    <button class="btn lite" style="margin-left:6px" onclick="resetRows();scheduleRun()">Reset</button>
+
+    <div class="controls">
+      <div title="Selling a lot at once costs extra — taxes bunch up, big orders move the price. At 0 the answer becomes: rebalance today.">
+        <label><span>Big-trade cost</span><b><span id="impV">3</span>%</b></label>
+        <input type="range" id="imp" min="0" max="10" step="0.5" value="3"
+          oninput="impV.textContent=this.value;saveState();scheduleRun()"></div>
+      <div title="Buying-only plan for fresh money — nothing is sold.">
+        <label><span>New money</span></label>
+        <input type="number" id="ncash" min="0" step="any" placeholder="0" style="width:100%"
+          oninput="saveState();scheduleRun()"></div>
+    </div>
+    <details>
+      <summary>More settings</summary>
+      <div class="controls">
+        <div><label><span>Cost of staying off target</span><b><span id="dragV">1.0</span>%/yr</b></label>
+          <input type="range" id="drag" min="0.2" max="3" step="0.1" value="1"
+            oninput="dragV.textContent=this.value;saveState();scheduleRun()"></div>
+        <div><label><span>Warn me above</span><b><span id="alertV">5</span>%</b></label>
+          <input type="range" id="alert" min="1" max="15" step="1" value="5"
+            oninput="alertV.textContent=this.value;saveState();scheduleRun()"></div>
+      </div>
+    </details>
+    <div class="pstatus" id="priceStatus">Type a ticker (VTI, BTC-USD, RELIANCE.NS…) for live prices — or just type values.</div>
+    <div class="fine">Educational math on your own numbers — not investment advice.</div>
+  </div>
+
+  <div class="card">
+    <div class="status" id="status">Loading…</div>
+    <div class="stats">
+      <div><span class="k" id="kVal">—</span><span class="l">Portfolio</span></div>
+      <div><span class="k" id="kDrift">—</span><span class="l">Off target</span></div>
+      <div><span class="k" id="kTheta">—</span><span class="l">Best step / mo</span></div>
+      <div><span class="k" id="kSave" style="color:var(--acc)">—</span><span class="l">Going slow saves</span></div>
+    </div>
+
+    <div class="section">
+      <h4>Now (black) vs target (orange)</h4>
+      <svg id="cAlloc" viewBox="0 0 560 130"></svg>
+    </div>
+
+    <div class="section">
+      <h4>Cost of every speed</h4>
+      <svg id="cValley" viewBox="0 0 560 120"></svg>
+      <div class="whatif">
+        <label><span>Try any speed</span><b><span id="wiV">–</span>% / month</b></label>
+        <input type="range" id="whatif" min="1" max="100" value="77" oninput="whatifMoved(+this.value)">
+        <div class="delta" id="wiTxt"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h4 style="display:flex;align-items:baseline">This month
+        <button class="btn lite" style="margin-left:auto;padding:4px 12px;font-size:11px" onclick="copyOrders(this)">Copy</button></h4>
+      <table class="trades" id="trades"></table>
+      <div class="schedline" id="schedline"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://mmzi4slc4b.execute-api.us-east-1.amazonaws.com";
+const INK = "#141413", LIGHT = "#F37338", MUT = "#696969", ACC = "#CF4500", GRID = "rgba(20,20,19,.10)";
+const TYPE_BPS = { ETF: 5, EQUITY: 10, CRYPTOCURRENCY: 60, MUTUALFUND: 5, INDEX: 5 };
+const DEFAULTS = [
+  ["Vanguard Total Stock Market", "VTI", 18, 6590, 55, 5, false],
+  ["Vanguard Total Bond Market", "BND", 16, 1180, 20, 15, false],
+  ["SPDR Gold Shares", "GLD", 2, 620, 10, 20, false],
+  ["Bitcoin", "BTC-USD", 0.02, 1270, 10, 60, false],
+  ["Savings cash", "", "", 1200, 5, 0, false]
+];
+let lastResult = null;
+const PRICES = {};
+let CUR = "$";
+const fmt = x => CUR + (+x).toFixed(2);
+const fmt0 = x => CUR + Math.round(+x).toLocaleString();
+
+function addRow(n = "", tick = "", shares = "", v = "", t = "", bps = 10, locked = false){
+  const div = document.createElement("div"); div.className = "row";
+  div.innerHTML = `<input type="text" class="nm" placeholder="Name it yourself" value="${n}" oninput="saveState();scheduleRun()">
+    <span class="tickwrap"><input type="text" class="tick" placeholder="—" value="${tick}"
+      autocomplete="off" oninput="tickerTyped(this)" onblur="setTimeout(()=>closeSug(this),250)"></span>
+    <input type="number" class="sh" min="0" step="any" placeholder="—" value="${shares}" oninput="sharesChanged(this)">
+    <input type="number" class="val" min="0" step="any" value="${v}" oninput="this.classList.remove('auto');saveState();scheduleRun()">
+    <input type="number" class="tg" min="0" max="100" value="${t}" oninput="saveState();scheduleRun()">
+    <input type="checkbox" class="lk" ${locked ? "checked" : ""} title="Locked: never traded" onchange="saveState();scheduleRun()">
+    <button class="btn x" onclick="this.parentElement.remove();saveState();scheduleRun()">&times;</button>
+    <input type="hidden" class="bps" value="${bps}">`;
+  document.getElementById("rows").appendChild(div);
+}
+function resetRows(){
+  document.getElementById("rows").innerHTML = "";
+  DEFAULTS.forEach(r => addRow(...r));
+  saveState();
+}
+function readRows(){
+  const rows = [];
+  for (const row of document.querySelectorAll("#rows .row")){
+    const g = c => row.querySelector("." + c);
+    if (!g("nm").value.trim()) continue;
+    rows.push({ name: g("nm").value.trim(), ticker: g("tick").value.trim().toUpperCase(),
+                shares: +g("sh").value || 0, value: +g("val").value || 0,
+                target: +g("tg").value || 0, bps: +g("bps").value || 10, locked: g("lk").checked });
+  }
+  return rows;
+}
+
+function saveState(){
+  try{
+    localStorage.setItem("lr_state_v3", JSON.stringify({
+      rows: readRows(), cur: document.getElementById("cur").value,
+      hor: document.getElementById("hor").value,
+      imp: document.getElementById("imp").value, drag: document.getElementById("drag").value,
+      alert: document.getElementById("alert").value,
+      ncash: document.getElementById("ncash").value }));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const s = JSON.parse(localStorage.getItem("lr_state_v3") || "null");
+    if (!s || !s.rows || !s.rows.length){ resetRows(); return; }
+    document.getElementById("rows").innerHTML = "";
+    s.rows.forEach(r => addRow(r.name, r.ticker || "", r.shares || "", r.value, r.target, r.bps, r.locked));
+    document.getElementById("cur").value = s.cur || "$";
+    document.getElementById("hor").value = s.hor || "12";
+    document.getElementById("horV").textContent = s.hor || "12";
+    document.getElementById("imp").value = s.imp || 3; document.getElementById("impV").textContent = s.imp || 3;
+    document.getElementById("drag").value = s.drag || 1; document.getElementById("dragV").textContent = s.drag || 1;
+    document.getElementById("alert").value = s.alert || 5; document.getElementById("alertV").textContent = s.alert || 5;
+    if (s.ncash) document.getElementById("ncash").value = s.ncash;
+  }catch(e){ resetRows(); }
+}
+
+function apiEndpoint(){
+  if (API_URL) return API_URL;
+  if (location.protocol.startsWith("http")) return "/api";
+  return null;
+}
+async function marketCall(payload){
+  const ep = apiEndpoint();
+  if (!ep) return null;
+  try{
+    const r = await fetch(ep, { method: "POST", body: JSON.stringify(payload) });
+    return await r.json();
+  }catch(e){ return null; }
+}
+let sugTimer = null;
+function tickerTyped(inp){
+  saveState();
+  clearTimeout(sugTimer);
+  const q = inp.value.trim();
+  closeSug(inp);
+  if (q.length < 2) return;
+  sugTimer = setTimeout(async () => {
+    const res = await marketCall({ action: "search", q });
+    if (!res || !res.results || !res.results.length) return;
+    const box = document.createElement("div"); box.className = "sug";
+    for (const s of res.results){
+      const d = document.createElement("div");
+      d.innerHTML = `<span class="sym">${s.symbol}</span><span class="nm">${s.name}</span>`;
+      d.onmousedown = () => pickSuggestion(inp, s);
+      box.appendChild(d);
+    }
+    inp.parentElement.appendChild(box);
+  }, 350);
+}
+function closeSug(inp){
+  const b = inp.parentElement.querySelector(".sug");
+  if (b) b.remove();
+}
+async function pickSuggestion(inp, s){
+  closeSug(inp);
+  inp.value = s.symbol;
+  const row = inp.closest(".row");
+  const nm = row.querySelector(".nm");
+  if (!nm.value.trim()) nm.value = s.name || s.symbol;
+  if (TYPE_BPS[s.type] != null) row.querySelector(".bps").value = TYPE_BPS[s.type];
+  const sh = row.querySelector(".sh");
+  if (!(+sh.value)) sh.value = 1;
+  await quoteRow(row);
+  saveState(); scheduleRun();
+}
+async function quoteRow(row){
+  const sym = row.querySelector(".tick").value.trim().toUpperCase();
+  if (!sym) return false;
+  const res = await marketCall({ action: "quote", symbols: [sym] });
+  const q = res && res.quotes && res.quotes[sym];
+  if (!q || !q.price) return false;
+  PRICES[sym] = q;
+  const sh = +row.querySelector(".sh").value || 0;
+  const val = row.querySelector(".val");
+  val.value = (sh * q.price).toFixed(2);
+  val.classList.add("auto");
+  val.title = `${sh} × ${q.price} (live)` +
+    (q.change_pct != null ? ` · ${q.change_pct >= 0 ? "+" : ""}${q.change_pct}% today` : "");
+  return true;
+}
+function sharesChanged(inp){
+  const row = inp.closest(".row");
+  const sym = row.querySelector(".tick").value.trim().toUpperCase();
+  if (sym && PRICES[sym]){
+    const val = row.querySelector(".val");
+    val.value = ((+inp.value || 0) * PRICES[sym].price).toFixed(2);
+    val.classList.add("auto");
+  }
+  saveState(); scheduleRun();
+}
+async function refreshPrices(){
+  const rows = [...document.querySelectorAll("#rows .row")].filter(r => r.querySelector(".tick").value.trim());
+  if (!rows.length) return;
+  let ok = 0; const seen = [];
+  for (const row of rows){ if (await quoteRow(row)) ok++;
+    const s = row.querySelector(".tick").value.trim().toUpperCase();
+    if (PRICES[s] && !seen.includes(s)) seen.push(s); }
+  document.getElementById("priceStatus").textContent =
+    "Live: " + seen.map(s => {
+      const q = PRICES[s], c = q.change_pct;
+      return `${s} ${q.price}${c != null ? " (" + (c >= 0 ? "+" : "") + c + "%)" : ""}`;
+    }).join(" · ") + ` — just now.`;
+  saveState(); scheduleRun();
+}
+
+/* ---------- math (same as the AWS Lambda) ---------- */
+function analyzeLocal(q){
+  const rows = q.rows;
+  const total = rows.reduce((s, r) => s + r.value, 0);
+  const lockedW = rows.filter(r => r.locked).reduce((s, r) => s + r.value, 0) / total;
+  const tradable = rows.filter(r => !r.locked);
+  const tsum = tradable.reduce((s, r) => s + r.target, 0) || 1;
+  const cur = {}, tg = {}, bps = {}, locked = {};
+  rows.forEach(r => { cur[r.name] = r.value / total; locked[r.name] = r.locked; bps[r.name] = r.bps; });
+  tradable.forEach(r => tg[r.name] = (r.target / tsum) * (1 - lockedW));
+  rows.filter(r => r.locked).forEach(r => tg[r.name] = cur[r.name]);
+  const names = rows.map(r => r.name);
+  const drift = {}; names.forEach(n => drift[n] = locked[n] ? 0 : (cur[n] || 0) - (tg[n] || 0));
+  const L1 = names.reduce((s, n) => s + Math.abs(drift[n]), 0);
+  const wbps = L1 > 0 ? names.reduce((s, n) => s + bps[n] * Math.abs(drift[n]), 0) / L1 : 0;
+  const cr = wbps / 1e4, ir = q.impact_pct / 100, dm = (q.drag_pct_per10 / 100) / 0.10 / 12;
+  const H = q.horizon_months;
+  function series(th){
+    let gap = L1, tc = 0, dc = 0;
+    const gapPath = [L1];
+    for (let m = 0; m < H; m++){
+      const traded = th * gap * total, frac = traded / total;
+      tc += cr * traded + ir * frac * frac * total;
+      gap *= (1 - th); dc += dm * gap * total;
+      gapPath.push(gap);
+    }
+    dc += dm * gap * total * 3;
+    return { tc, dc, total_cost: tc + dc, gapPath };
+  }
+  let best = null; const curve = [];
+  for (let i = 1; i <= 100; i++){
+    const th = i / 100, s = series(th);
+    curve.push({ theta: th, total: s.total_cost });
+    if (!best || s.total_cost < best.total_cost) best = { theta: th, ...s };
+  }
+  const naive = series(1.0);
+  const trades = names.filter(n => !locked[n]).map(n => ({ name: n,
+      action: drift[n] < 0 ? "Buy" : "Sell",
+      amount: Math.abs(drift[n]) * total * best.theta,
+      current_pct: 100 * (cur[n] || 0), target_pct: 100 * (tg[n] || 0) }))
+    .filter(t => t.amount >= 1).sort((a, b) => b.amount - a.amount);
+  return { portfolio_value: total, n_holdings: rows.length,
+    n_locked: rows.filter(r => r.locked).length,
+    drift_pct: 100 * L1 / 2, names, cur, tg, locked,
+    naive_full_rebalance: naive,
+    lazy_plan: { theta_star: best.theta, total_cost: best.total_cost, gapPath: best.gapPath },
+    savings_vs_naive: naive.total_cost - best.total_cost,
+    first_month_trades: trades, cost_curve: curve };
+}
+function buyOnly(r, cash){
+  const total = r.portfolio_value, T2 = total + cash;
+  const unlocked = r.names.filter(n => !r.locked[n]);
+  let ideal = unlocked.map(n => Math.max(0, (r.tg[n] || 0) * T2 - (r.cur[n] || 0) * total));
+  const s = ideal.reduce((a, b) => a + b, 0);
+  let buys;
+  if (s <= 0){
+    const tgsum = unlocked.reduce((a, n) => a + (r.tg[n] || 0), 0) || 1;
+    buys = unlocked.map(n => cash * (r.tg[n] || 0) / tgsum);
+  }else{
+    buys = ideal.map(x => x * Math.min(1, cash / s));
+    let left = cash - buys.reduce((a, b) => a + b, 0);
+    if (left > 0.01){
+      const tgsum = unlocked.reduce((a, n) => a + (r.tg[n] || 0), 0) || 1;
+      buys = buys.map((b, i) => b + left * (r.tg[unlocked[i]] || 0) / tgsum);
+    }
+  }
+  return unlocked.map((n, i) => ({ name: n, amount: buys[i] }))
+    .filter(b => b.amount >= 1).sort((a, b) => b.amount - a.amount);
+}
+
+/* ---------- live recompute ---------- */
+let runTimer = null;
+function scheduleRun(){ clearTimeout(runTimer); runTimer = setTimeout(runNow, 220); }
+function runNow(){
+  const rows = readRows();
+  if (rows.length < 2 || rows.filter(r => !r.locked).length < 2) return;
+  const q = { rows, impact_pct: +document.getElementById("imp").value,
+              drag_pct_per10: +document.getElementById("drag").value,
+              horizon_months: +document.getElementById("hor").value };
+  let r;
+  try{ r = analyzeLocal(q); }catch(e){ return; }
+  render(r, q);
+}
+
+function render(r, q){
+  CUR = document.getElementById("cur").value;
+  lastResult = r;
+  const th = Math.round(100 * r.lazy_plan.theta_star);
+  const alertPct = +document.getElementById("alert").value;
+
+  let move = 0, anyLive = false;
+  for (const row of q.rows){
+    const sym = (row.ticker || "").toUpperCase();
+    if (sym && PRICES[sym] && PRICES[sym].change_pct != null){
+      anyLive = true; move += row.value * PRICES[sym].change_pct / 100;
+    }
+  }
+  const dayBit = anyLive ? ` Today the market moved your money <span class="${move >= 0 ? "upC" : "dnC"}">${move >= 0 ? "+" : "-"}${fmt(Math.abs(move))}</span>.` : "";
+  const st = document.getElementById("status");
+  st.className = "status " + (r.drift_pct <= alertPct ? "good" : "warn");
+  st.innerHTML = r.drift_pct <= alertPct ?
+    `<b>Nothing to do.</b> You're ${r.drift_pct.toFixed(1)}% from target — inside your ${alertPct}% comfort zone.${dayBit}` :
+    `<b class="act">Time to act.</b> You're <b>${r.drift_pct.toFixed(1)}%</b> from target. The cheapest fix:
+     move <b>${th}%</b> of the gap each month — going slow saves <b>${fmt(Math.max(0, r.savings_vs_naive))}</b>
+     vs doing it all today.${dayBit}`;
+
+  document.getElementById("kVal").textContent = fmt0(r.portfolio_value);
+  document.getElementById("kDrift").textContent = r.drift_pct.toFixed(1) + "%";
+  document.getElementById("kTheta").textContent = th + "%";
+  document.getElementById("kSave").textContent = fmt(Math.max(0, r.savings_vs_naive));
+
+  drawAlloc(r);
+  const wi = document.getElementById("whatif");
+  wi.value = th; document.getElementById("wiV").textContent = th;
+  whatifMoved(th);
+  drawTrades(r, q);
+}
+
+/* ---------- charts (monochrome; one accent dot) ---------- */
+function svgEl(id){ const s = document.getElementById(id); s.innerHTML = ""; return s; }
+function put(svg, tag, attrs, text){
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  svg.appendChild(e); return e;
+}
+function drawAlloc(r){
+  const s = svgEl("cAlloc"), W = 560;
+  const names = [...r.names].sort((a, b) => (r.tg[b] || 0) - (r.tg[a] || 0));
+  const rowH = Math.min(25, 120 / names.length);
+  s.setAttribute("viewBox", `0 0 560 ${Math.max(90, 8 + names.length * rowH)}`);
+  const maxv = Math.max(...names.map(n => Math.max(r.cur[n] || 0, r.tg[n] || 0))) * 1.15;
+  names.forEach((n, i) => {
+    const y = 8 + i * rowH, bw = v => (v / maxv) * (W - 220);
+    put(s, "text", { x: 0, y: y + rowH / 2, "font-size": 11.5, "font-family": "Arial",
+                     fill: r.locked[n] ? MUT : INK, "dominant-baseline": "middle" },
+        (n.length > 18 ? n.slice(0, 17) + "…" : n));
+    put(s, "rect", { x: 150, y: y + rowH / 2 - 8, width: bw(r.cur[n] || 0), height: 6, rx: 3,
+                     fill: INK, opacity: r.locked[n] ? .3 : 1 });
+    put(s, "rect", { x: 150, y: y + rowH / 2 + 1, width: bw(r.tg[n] || 0), height: 6, rx: 3,
+                     fill: LIGHT });
+    put(s, "text", { x: 156 + bw(Math.max(r.cur[n] || 0, r.tg[n] || 0)), y: y + rowH / 2 + 4,
+                     "font-size": 10, "font-family": "Arial", fill: MUT },
+        (100 * (r.cur[n] || 0)).toFixed(0) + "% / " + (100 * (r.tg[n] || 0)).toFixed(0) + "%");
+  });
+}
+function whatifMoved(pct){
+  if (!lastResult) return;
+  document.getElementById("wiV").textContent = pct;
+  const r = lastResult;
+  const c = r.cost_curve[Math.max(0, Math.min(99, pct - 1))];
+  const extra = c.total - r.lazy_plan.total_cost;
+  document.getElementById("wiTxt").innerHTML =
+    `${fmt(c.total)} at this speed` +
+    (Math.abs(pct - Math.round(100 * r.lazy_plan.theta_star)) <= 1 ?
+      ` — the cheapest.` : ` — ${fmt(Math.abs(extra))} more than the best (${Math.round(100 * r.lazy_plan.theta_star)}%).`);
+  drawValley(r, pct / 100);
+}
+function drawValley(r, wiv){
+  const s = svgEl("cValley"), W = 560, H = 120, L = 52, B = H - 20, T = 10;
+  const max = Math.max(...r.cost_curve.map(c => c.total)), min = Math.min(...r.cost_curve.map(c => c.total));
+  const X = t => L + (t - 0.01) / 0.99 * (W - L - 12);
+  const Y = v => B - (v - min * 0.9) / (max - min * 0.9 || 1) * (B - T);
+  for (let g = 0; g <= 2; g++){
+    const v = min * 0.9 + (max - min * 0.9) * g / 2;
+    put(s, "line", { x1: L, y1: Y(v), x2: W - 12, y2: Y(v), stroke: GRID, "stroke-width": 1 });
+    put(s, "text", { x: 0, y: Y(v) + 4, "font-size": 10, "font-family": "Arial", fill: MUT }, fmt(v));
+  }
+  put(s, "polyline", { points: r.cost_curve.map(c => X(c.theta) + "," + Y(c.total)).join(" "),
+                       fill: "none", stroke: INK, "stroke-width": 2 });
+  const bx = X(r.lazy_plan.theta_star), by = Y(r.lazy_plan.total_cost);
+  put(s, "circle", { cx: bx, cy: by, r: 5.5, fill: ACC });
+  put(s, "text", { x: Math.min(bx + 8, W - 120), y: Math.max(by - 8, 11), "font-size": 10.5,
+                   "font-family": "Arial", "font-weight": "bold", fill: ACC },
+      Math.round(100 * r.lazy_plan.theta_star) + "% · " + fmt(r.lazy_plan.total_cost));
+  put(s, "text", { x: L, y: H - 2, "font-size": 10, "font-family": "Arial", fill: MUT }, "slow");
+  put(s, "text", { x: W - 90, y: H - 2, "font-size": 10, "font-family": "Arial", fill: MUT }, "all at once");
+  if (wiv != null){
+    const c = r.cost_curve[Math.max(0, Math.min(99, Math.round(wiv * 100) - 1))];
+    put(s, "circle", { cx: X(c.theta), cy: Y(c.total), r: 4.5, fill: "none", stroke: INK, "stroke-width": 1.5 });
+  }
+}
+function drawTrades(r, q){
+  const tb = document.getElementById("trades");
+  tb.innerHTML = "<tr><th>Holding</th><th>Action</th><th>Amount</th><th>Now → Target</th></tr>";
+  for (const t of r.first_month_trades){
+    tb.innerHTML += `<tr><td>${t.name}</td>
+      <td class="${t.action.toLowerCase()}">${t.action}</td>
+      <td><b>${fmt(t.amount)}</b></td>
+      <td style="color:${MUT}">${t.current_pct.toFixed(1)}% → ${t.target_pct.toFixed(1)}%</td></tr>`;
+  }
+  const cash = +document.getElementById("ncash").value || 0;
+  if (cash > 0)
+    for (const b of buyOnly(r, cash))
+      tb.innerHTML += `<tr><td>${b.name}</td><td class="buy">Buy</td>
+        <td><b>${fmt(b.amount)}</b></td><td style="color:${MUT}">new money — nothing sold</td></tr>`;
+  for (const n of r.names.filter(n => r.locked[n]))
+    tb.innerHTML += `<tr><td style="color:${MUT}">${n}</td><td style="color:${MUT}">locked</td>
+      <td style="color:${MUT}">held</td><td></td></tr>`;
+  const L1$ = r.drift_pct * 2 / 100 * r.portfolio_value;
+  const th_ = r.lazy_plan.theta_star;
+  const alertPct = +document.getElementById("alert").value;
+  let mComf = null;
+  r.lazy_plan.gapPath.forEach((g, i) => { if (mComf == null && 100 * g / 2 <= alertPct) mComf = i; });
+  document.getElementById("schedline").innerHTML =
+    `Then <b>${fmt(th_ * (1 - th_) * L1$)}</b> next month, <b>${fmt(th_ * Math.pow(1 - th_, 2) * L1$)}</b> the month after` +
+    (mComf != null && mComf > 0 ? ` — back inside your ${alertPct}% zone in about <b>${mComf} month${mComf > 1 ? "s" : ""}</b>.` : ".");
+}
+function copyOrders(btn){
+  if (!lastResult) return;
+  const lines = ["My rebalancing orders (" + new Date().toDateString() + "):"];
+  for (const t of lastResult.first_month_trades)
+    lines.push(`${t.action.toUpperCase()} ${fmt(t.amount)} of ${t.name}`);
+  const cash = +document.getElementById("ncash").value || 0;
+  if (cash > 0)
+    for (const b of buyOnly(lastResult, cash))
+      lines.push(`BUY ${fmt(b.amount)} of ${b.name} (new money)`);
+  navigator.clipboard.writeText(lines.join("\n")).then(() => {
+    btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1400);
+  });
+}
+
+loadState();
+runNow();
+if (apiEndpoint() && [...document.querySelectorAll("#rows .tick")].some(t => t.value.trim()))
+  setTimeout(refreshPrices, 350);
+</script>
+</body>
+</html>
